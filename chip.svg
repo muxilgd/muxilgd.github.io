@@ -1,0 +1,83 @@
+<!--
+  主页首屏的原创 NPU 示意图，供 index.html 以图片形式引用。
+  各层使用同一投影，表示计算和数据流的概念，不对应具体芯片布图。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" fill="none">
+  <title>由电路连线、引脚和分层计算阵列组成的 NPU</title>
+  <defs>
+    <!-- 投影面分别用冷色高光和深蓝侧面表达层次，屏幕缩小时保留边线。 -->
+    <linearGradient id="edge"><stop stop-color="#1b4ecb"/><stop offset=".49" stop-color="#488aff"/><stop offset=".51" stop-color="#174dc5"/><stop offset="1" stop-color="#051e77"/></linearGradient>
+    <linearGradient id="wafer" x1="0" x2=".85" y1="0" y2=".8"><stop stop-color="#709fff"/><stop offset=".46" stop-color="#295ff5"/><stop offset="1" stop-color="#123cbd"/></linearGradient>
+    <linearGradient id="glass" x2="1" y2=".4"><stop stop-color="#ecfbff"/><stop offset=".5" stop-color="#94c7ff"/><stop offset="1" stop-color="#5394fa"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="white"/><stop offset=".6" stop-color="#dceaff"/><stop offset="1" stop-color="#98bcff"/></linearGradient>
+    <linearGradient id="metal"><stop stop-color="#a5bdeb"/><stop offset=".48" stop-color="#c9dafa"/><stop offset=".52" stop-color="#86a6e0"/><stop offset="1" stop-color="#547eca"/></linearGradient>
+    <linearGradient id="die" x2="1" y2=".32"><stop stop-color="#3667f9"/><stop offset="1" stop-color="#1235bc"/></linearGradient>
+    <linearGradient id="tile" x2=".8" y2="1"><stop stop-color="#8fcaff"/><stop offset="1" stop-color="#5990ff"/></linearGradient>
+    <radialGradient id="shade"><stop stop-color="#1947c8" stop-opacity=".37"/><stop offset="1" stop-color="#6096ff" stop-opacity="0"/></radialGradient>
+    <pattern id="mesh" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" stroke="#2860e2" stroke-opacity=".4" stroke-width=".9"/></pattern>
+    <pattern id="pad" width="9" height="9" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="4.4" height="4.4" rx=".8" fill="#c9e7ff"/></pattern>
+    <pattern id="pins" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M1 0v10" stroke="#e2f6ff" stroke-width="4.5"/></pattern>
+    <!-- 复用同一组印刷线和端点，端点错位以保留向外扩散的方向感。 -->
+    <g id="routes" stroke="#86a9f5" stroke-linejoin="round" stroke-width="1.25">
+      <path d="M182 265l-67-35H67l-35-19M168 269l-71-37H83M160 278l-52-27H58L9 277M141 281H86l-52 28M179 297l-99 53H56M194 306l-115 62M204 316l-57 30v22l-48 26M227 322l-55 30v24l-19 10M239 332l-42 23v30l-43 24M254 344l-42 23v35M286 351l-39 21v47l-25 13M298 356v59l-21 11"/>
+      <g fill="#edf5ff" stroke-width="1.6"><circle cx="32" cy="211" r="3"/><circle cx="9" cy="277" r="3"/><circle cx="34" cy="309" r="3"/><circle cx="79" cy="368" r="3"/><circle cx="99" cy="394" r="3"/><circle cx="212" cy="402" r="3"/><circle cx="277" cy="426" r="3"/></g>
+      <path d="M31 307l54-28h55M56 350H80l99-53M222 432l25-13v-47l39-21" stroke="#2864ff" stroke-width="2.1" class="trace"/>
+      <g fill="#3168fb" stroke="none"><circle cx="56" cy="350" r="3.3"/><circle cx="153" cy="386" r="3.3"/><circle cx="222" cy="432" r="3.3"/><circle cx="83" cy="232" r="2.7"/></g>
+    </g>
+    <g id="bank">
+      <rect width="33" height="33" rx="2" fill="url(#tile)" stroke="#d9f9ff" stroke-width=".9"/>
+      <path d="M5 6h23M5 10h23M5 14h23M5 18h23M5 22h23M5 26h23" stroke="#2e61da" stroke-width="1.25"/>
+    </g>
+    <g id="banks"><use href="#bank"/><use href="#bank" x="38"/><use href="#bank" x="76"/><use href="#bank" x="114"/></g>
+    <!-- 动效只用于提示信号方向，用户选择减少动态效果时图形保持静止。 -->
+    <style>
+      @media (prefers-reduced-motion:no-preference){
+        .trace{stroke-dasharray:22 155;animation:flow 4s linear 1}
+        @keyframes flow{to{stroke-dashoffset:-354}}
+      }
+    </style>
+  </defs>
+  <!-- 底座周围的走线不超出画布，移动端可整体缩放。 -->
+  <ellipse cx="320" cy="329" rx="256" ry="128" fill="url(#shade)"/>
+  <g opacity=".76"><use href="#routes"/><use href="#routes" transform="translate(640 -15) scale(-1 1)"/></g>
+  <path d="M92 182l86-46H224M149 121l85-46h49l71-38M431 108l53-28h45M459 136l70-37h64M498 160l48-25h28l28-15" stroke="#adc7ff" stroke-width="1.2"/>
+  <g fill="#719cff"><circle cx="92" cy="182" r="3"/><circle cx="149" cy="121" r="3"/><circle cx="354" cy="37" r="3"/><circle cx="529" cy="80" r="3"/><circle cx="602" cy="120" r="3"/></g>
+  <!-- 封装层和金属触点。菱形的两条边对应平面坐标的两个轴。 -->
+  <path d="M128 269h384v20q0 4-6 7L328 391q-8 4-16 0l-178-95q-6-3-6-7Z" fill="url(#metal)" stroke="#739ae6"/>
+  <path d="M0 0h166v10H0z" fill="url(#pins)" transform="matrix(1 .53 0 1 142 285)"/>
+  <path d="M0 0h166v10H0z" fill="url(#pins)" transform="matrix(-1 .53 0 1 498 285)"/>
+  <g transform="matrix(1 .53 -1 .53 320 269)">
+    <rect x="-98" y="-98" width="196" height="196" rx="7" fill="url(#steel)" stroke="#628ceb" stroke-width="1.5"/>
+    <rect x="-93" y="-93" width="186" height="186" rx="5" fill="url(#mesh)" stroke="white" stroke-width="2"/>
+    <rect x="-80" y="-80" width="160" height="160" rx="5" fill="#598bee" opacity=".64"/>
+  </g>
+  <g stroke="#3c78ed" stroke-dasharray="4 5" stroke-width="1.3">
+    <path d="M146 185v89M494 185v89M320 265v86M202 236v69M438 236v69"/>
+  </g>
+  <!-- 半透明中间层与上方计算单元之间留出间隙，避免读成性能图。 -->
+  <path d="M140 217h360v11l-180 96-180-96Z" fill="url(#edge)" opacity=".86"/>
+  <g transform="matrix(1 .53 -1 .53 320 217)">
+    <rect x="-90" y="-90" width="180" height="180" rx="3" fill="url(#glass)" stroke="#346cfc" stroke-width="1.4"/>
+    <rect x="-85" y="-85" width="170" height="170" rx="2" fill="#467ffb" stroke="#f7ffff" stroke-width="1.6"/>
+    <rect x="-84" y="-84" width="168" height="168" fill="url(#pad)"/>
+    <rect x="-71" y="-71" width="142" height="142" fill="#072d93" opacity=".42"/>
+  </g>
+  <path d="M141 218l179 95 179-95" stroke="#ceffff" stroke-width="1.8"/>
+  <path d="M160 156h320v17q0 4-6 7l-148 79q-6 3-12 0l-148-79q-6-3-6-7Z" fill="url(#edge)" stroke="#1641b9" stroke-width="1.5"/>
+  <path d="M0 0h129v9H0z" fill="url(#pins)" transform="matrix(1 .53 0 1 175 170)"/>
+  <path d="M0 0h129v9H0z" fill="url(#pins)" transform="matrix(-1 .53 0 1 465 170)"/>
+  <g transform="matrix(1 .53 -1 .53 320 156)">
+    <rect x="-82" y="-82" width="164" height="164" rx="7" fill="url(#wafer)" stroke="#1248d7" stroke-width="1.5"/>
+    <rect x="-78" y="-78" width="156" height="156" rx="4" stroke="#adcfff" stroke-width="1.25"/>
+    <use href="#banks" x="-73.5" y="-73.5"/>
+    <use href="#banks" x="-73.5" y="40.5"/>
+    <use href="#bank" x="-73.5" y="-35.5"/><use href="#bank" x="-73.5" y="2.5"/>
+    <use href="#bank" x="40.5" y="-35.5"/><use href="#bank" x="40.5" y="2.5"/>
+  </g>
+  <path d="M249 147h142v9l-71 38-71-38Z" fill="#0e3497"/>
+  <g transform="matrix(1 .53 -1 .53 320 147)">
+    <rect x="-36.5" y="-36.5" width="73" height="73" rx="3" fill="url(#die)" stroke="#cdfaff" stroke-width="1.6"/>
+    <text text-anchor="middle" y="8" font-size="23" font-weight="bold" font-family="Arial,sans-serif" letter-spacing=".5" fill="white">NPU</text>
+    <path d="M-29 28h5m-5-56h15m28 56h15m-5-56h5" stroke="#93cbff" stroke-width="2"/>
+  </g>
+</svg>

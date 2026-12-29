@@ -1,0 +1,219 @@
+<!doctype html>
+<!--
+  李根多的个人主页，供求职者分享、招聘方浏览及下载简历。
+  数据为独立整理的公开摘要。图表和详情使用原生控件，离线访问也能操作。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>李根多 Genduo Li · AI 编译器与算子开发</title>
+  <meta name="description" content="李根多，西安交通大学软件工程硕士在读。项目涵盖 NPU 算子开发、编译器图优化、多模态模型量化与数字人视频创作。">
+  <meta name="theme-color" content="#f7f9ff">
+  <meta property="og:title" content="李根多 · AI 编译器与算子开发">
+  <meta property="og:description" content="从算子实现到模型验证，查看我的项目、实验结果与实习经历。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://muxilgd.github.io/">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <!-- 图标内嵌以避免字体或第三方脚本加载失败影响导航。 -->
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1A11 11 0 0 0 8.5 22.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.31-3.7-1.31-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.21.92.1-.71.38-1.2.7-1.47-2.45-.28-5.02-1.23-5.02-5.44 0-1.21.43-2.2 1.13-2.98-.11-.28-.49-1.4.11-2.92 0 0 .93-.3 3.03 1.13a10.47 10.47 0 0 1 5.52 0c2.1-1.43 3.02-1.13 3.02-1.13.61 1.52.23 2.64.12 2.92.7.78 1.13 1.77 1.13 2.98 0 4.22-2.58 5.16-5.03 5.43.4.34.75 1.01.75 2.04v3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 18 6M6 6h12v12"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+    <symbol id="dl" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  </svg>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <div class="container navrow">
+      <a class="brand" href="#top" aria-label="李根多，返回首页"><img src="icon.svg" width="32" height="32" alt="">Genduo Li</a>
+      <nav aria-label="主导航">
+        <a href="#projects">项目作品</a><a href="#experience">个人经历</a><a href="#honors">荣誉奖项</a>
+      </nav>
+      <div class="social">
+        <a class="github" href="https://github.com/muxilgd" aria-label="GitHub 个人主页"><svg class="i gh" aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
+        <a class="contact" href="#contact">联系我 <svg class="i out" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <!-- 首屏直接给出求职方向和下载入口，图片只用作示意。 -->
+    <section class="hero" aria-labelledby="name">
+      <div class="container intro">
+        <div class="bio">
+          <div class="available"><span></span>正在寻找实习机会</div>
+          <h1 id="name">李根多<span lang="en">Genduo Li</span></h1>
+          <p class="specialty">AI 编译器与算子开发</p>
+          <p class="summary">我在西安交通大学攻读软件工程硕士，主要做 NPU 算子开发和计算图优化。本科毕设研究多模态大模型的低比特量化。</p>
+          <div class="actions">
+            <a class="btn primary" href="#projects">查看项目 <svg class="i down" aria-hidden="true"><use href="#down"/></svg></a>
+            <a class="btn" href="resume.pdf" download="李根多-实习简历.pdf"><svg class="i dl" aria-hidden="true"><use href="#dl"/></svg> 下载简历</a>
+          </div>
+        </div>
+        <div class="schematic" aria-hidden="true">
+          <img width="640" height="480" src="chip.svg" alt="" fetchpriority="high">
+        </div>
+      </div>
+    </section>
+    <div class="container">
+      <section id="projects" class="section" aria-labelledby="work-title">
+        <h2 id="work-title">项目作品 <span lang="en">Selected work</span></h2>
+        <!-- 切换控件与柱图使用相同顺序。单层仿真、整网上板和模型评测分别说明。 -->
+        <article class="project" id="npu">
+          <div class="feature">
+            <div class="description">
+              <p class="meta">实验室科研项目 <span class="date">2026.10 — 至今</span></p>
+              <h3>自研 NPU 编译器与算子开发</h3>
+              <p>我实现了 LayerNorm 的子图融合、分块策略和向量内核，与同伴共同开发批量矩阵乘法（BMM），并在 DETR 多头注意力中消除了 16 次多余的转置。</p>
+              <ul class="tags"><li>C/C++</li><li>Python</li><li>TVM Relay</li><li>ONNX</li></ul>
+            </div>
+            <fieldset class="plot npuplot">
+              <legend class="sr">LayerNorm 仿真数据，切换指标查看数据</legend>
+              <input type="radio" name="npuplot" id="npuplot-0" checked><label for="npuplot-0">VPU</label>
+              <input type="radio" name="npuplot" id="npuplot-1"><label for="npuplot-1">DMA</label>
+              <input type="radio" name="npuplot" id="npuplot-2"><label for="npuplot-2">轮数</label>
+              <div class="stat stat-0">
+                <p>LayerNorm 仿真 · VPU 操作数</p>
+                <strong>−25</strong> <span>%</span>
+                <div class="bar"><span>优化前</span><i style="--width:100.00%"></i><b>651,264</b></div>
+                <div class="bar"><span>优化后</span><i style="--width:75.00%"></i><b>488,448</b></div>
+              </div>
+              <div class="stat stat-1">
+                <p>LayerNorm 仿真 · DMA 搬运字节数</p>
+                <strong>−23.53</strong> <span>%</span>
+                <div class="bar"><span>优化前</span><i style="--width:100.00%"></i><b>104,448 B</b></div>
+                <div class="bar"><span>优化后</span><i style="--width:76.47%"></i><b>79,872 B</b></div>
+              </div>
+              <div class="stat stat-2">
+                <p>LayerNorm 仿真 · 单路最大轮数</p>
+                <strong>4 → 3</strong> <span>轮</span>
+                <div class="bar"><span>优化前</span><i style="--width:100.00%"></i><b>4</b></div>
+                <div class="bar"><span>优化后</span><i style="--width:75.00%"></i><b>3</b></div>
+              </div>
+            </fieldset>
+          </div>
+          <details>
+            <summary><span>查看技术细节</span><span>收起技术细节</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
+            <div class="detail">
+              <h4>LayerNorm · 减少最繁忙一路的计算轮数</h4>
+              <p>我把归一化子图融合成一个节点，沿通道做树形归约，求出均值和方差。分块时保留完整通道，优先降低最繁忙一路的计算轮数，再尽量连续读取整行。</p>
+              <p>在同一组双批次输入上，最大轮数从 4 轮降到 3 轮。我发现原有校验漏掉了第二批，补齐后确认全部 23,040 个输出与优化前逐字节一致。另一次排查中，我发现只有固定间隔的输出能正常写回，最终查明尾组掩码用错了轴。修复后，DETR 的 35 个 LayerNorm 层均通过逐层仿真。</p>
+              <h4>Batch MatMul · 双人协作</h4>
+              <p>我们为批量矩阵乘法实现了算子转换和参数生成，修复静态矩阵缺少常量地址导致的全零输出。交叉注意力按行分块时复用右矩阵，空闲线程只参与同步。单层仿真中，983,040 个输出与参考逐项一致。</p>
+              <h4>图优化与验证</h4>
+              <p>判断 Reshape 是否改变存储顺序时，我忽略了长度为 1 的轴。DETR 的编译层数从 518 降至 502，复测的 16 个后继转置层最大绝对误差均为 0。我还为 Squeeze 和 Transpose 补充了逻辑轴映射，15 个静态模型通过 ONNX Runtime 对照。</p>
+              <p>在另一组上板测试中，我逐层核对了 ViT 模型和卷积算子的输出。ViT 整网输出与参考结果的余弦相似度为 0.9969。</p>
+            </div>
+          </details>
+        </article>
+        <article class="project" id="quant">
+          <div class="feature">
+            <div class="description">
+              <p class="meta">本科毕业设计 · 独立完成 <span class="date">2025.11 — 2026.05</span></p>
+              <h3>基于 NVFP4 的多模态大模型量化</h3>
+              <p>同样用 4 位表示权重，浮点格式能保留多少模型精度？我在 MASQuant 中实现 NVFP4 权重量化器，用 Qwen2.5-VL-3B 对比两种 W4A8 模拟量化方案。</p>
+              <ul class="tags"><li>PyTorch</li><li>NVFP4</li><li>W4A8</li><li>MASQuant</li></ul>
+            </div>
+            <fieldset class="plot qplot">
+              <legend class="sr">NVFP4 对照实验，切换指标查看数据</legend>
+              <input type="radio" name="qplot" id="qplot-0" checked><label for="qplot-0">TextVQA</label>
+              <input type="radio" name="qplot" id="qplot-1"><label for="qplot-1">ScienceQA</label>
+              <input type="radio" name="qplot" id="qplot-2"><label for="qplot-2">WikiText2</label>
+              <div class="stat stat-0">
+                <p>TextVQA · 准确率提升</p>
+                <strong>+12.33</strong> <span>个百分点</span>
+                <div class="bar"><span>INT4</span><i style="--width:84.90%"></i><b>69.31%</b></div>
+                <div class="bar"><span>NVFP4</span><i style="--width:100.00%"></i><b>81.64%</b></div>
+              </div>
+              <div class="stat stat-1">
+                <p>ScienceQA · 准确率提升</p>
+                <strong>+5.12</strong> <span>个百分点</span>
+                <div class="bar"><span>INT4</span><i style="--width:93.80%"></i><b>77.41%</b></div>
+                <div class="bar"><span>NVFP4</span><i style="--width:100.00%"></i><b>82.53%</b></div>
+              </div>
+              <div class="stat stat-2">
+                <p>WikiText2 · 困惑度，越低越好</p>
+                <strong>11.937</strong> <span>PPL</span>
+                <div class="bar"><span>INT4</span><i style="--width:100.00%"></i><b>19.025</b></div>
+                <div class="bar"><span>NVFP4</span><i style="--width:62.74%"></i><b>11.937</b></div>
+              </div>
+            </fieldset>
+          </div>
+          <details>
+            <summary><span>查看实验设计</span><span>收起实验设计</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
+            <div class="detail">
+              <h4>逐块选择缩放值</h4>
+              <p>我把每 16 个权重分成一块，同时尝试 4 和 6 两种缩放参考值，选取重构均方误差更小的方案。激活按 token 动态量化为 INT8。</p>
+              <h4>按模态缓存权重</h4>
+              <p>我将原始权重备份到 CPU，依次在 GPU 上量化并缓存视觉和文本权重，避免每次前向传播都重新量化。若建立缓存时显存不足，程序会恢复原始权重并切换到实时量化。</p>
+              <h4>如何比较两种格式</h4>
+              <p>两组实验都关闭跨模态补偿，使用相同的模型和激活量化方式。权重从 INT4 换成 NVFP4 后，两个问答任务的准确率提高，WikiText2 困惑度从 19.025 降至 11.937。这些指标只衡量模拟量化后的模型质量。</p>
+            </div>
+          </details>
+        </article>
+        <!-- 课程演示和独立毕设采用不同署名，提供作品和源码各自的真实入口。 -->
+        <article class="demo">
+          <div>
+            <p class="meta">课程小组作品 · Group 10</p>
+            <h3>MASQuant 交互演示</h3>
+            <p>调整视觉通道的缩放系数，观察四位量化误差如何变化，再切换输入模态，比较不同低秩近似的效果。</p>
+          </div>
+          <div class="demo-links">
+            <a href="https://muxilgd.github.io/masquant-explained/">打开演示 <svg class="i out" aria-hidden="true"><use href="#out"/></svg></a>
+            <a href="https://github.com/muxilgd/masquant-explained">查看源码 <svg class="i gh" aria-hidden="true"><use href="#gh"/></svg></a>
+          </div>
+        </article>
+      </section>
+
+      <!-- 教育和实习按开始时间倒序排列，工作内容与所学专业分开呈现。 -->
+      <section id="experience" class="section" aria-labelledby="exp-title">
+        <h2 id="exp-title">个人经历 <span lang="en">Experience</span></h2>
+        <ol class="timeline">
+          <li>
+            <span class="date">2026.09 — 2029.06 预计</span>
+            <div><h3>西安交通大学</h3><p>软件工程 · 工学硕士在读 · 推荐免试</p></div>
+          </li>
+          <li>
+            <span class="date">2026.01 — 2026.03</span>
+            <div><h3>360 <span>Agent 产品实习生</span></h3>
+            <p>面向希望用短视频做推广的商家和厂家，我调研了同类应用，设计从创建数字人形象到生成宣传视频的创作流程，撰写产品需求文档（PRD），并参与数字人形象创建和视频生成功能的测试与改进。</p></div>
+          </li>
+          <li>
+            <span class="date">2022.08 — 2026.06</span>
+            <div><h3>中国石油大学（北京）</h3><p>计算机科学与技术 · 工学学士</p>
+            <p class="ranks"><span>绩点排名 <b>1 / 115</b></span><span>综合测评排名 <b>1 / 115</b></span><span>大学英语六级</span></p></div>
+          </li>
+        </ol>
+      </section>
+      <section id="honors" class="section" aria-labelledby="awards-title">
+        <h2 id="awards-title">荣誉奖项 <span lang="en">Honors &amp; awards</span></h2>
+        <div class="scholarships"><span>国家奖学金 <b>× 1</b></span><span>国家励志奖学金 <b>× 2</b></span></div>
+        <ul class="awards">
+          <li><span class="date">2025.04</span>土库曼斯坦信息学国际奥林匹克公开赛<b>国际三等奖</b></li>
+          <li><span class="date">2025.04</span>蓝桥杯 C/C++ 程序设计大赛（北京赛区）<b>省级二等奖</b></li>
+          <li><span class="date">2024.08</span>中国机器人及人工智能大赛<b>国家级一等奖</b></li>
+          <li><span class="date">2024.04</span>美国大学生数学建模竞赛（MCM/ICM）<b>H 奖</b></li>
+          <li><span class="date">2023.10</span>中国机器人大赛暨 RoboCup 机器人世界杯<b>国家级三等奖</b></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer id="contact">
+    <div class="container">
+      <h2>联系我 <span lang="en">Get in touch</span></h2>
+      <p>我正在寻找 AI 编译器、算子开发和推理优化相关的实习机会。</p>
+      <div class="links">
+        <a href="mailto:18510519583@163.com"><svg class="i mail" aria-hidden="true"><use href="#mail"/></svg> 18510519583@163.com</a>
+        <a href="https://github.com/muxilgd"><svg class="i gh" aria-hidden="true"><use href="#gh"/></svg> @muxilgd</a>
+        <a href="resume.pdf"><svg class="i dl" aria-hidden="true"><use href="#dl"/></svg> 查看简历 PDF</a>
+      </div>
+      <div class="bottom"><span>© Genduo Li</span><a href="#top">回到顶部 <svg class="i up" aria-hidden="true"><use href="#up"/></svg></a></div>
+    </div>
+  </footer>
+</body>
+</html>
