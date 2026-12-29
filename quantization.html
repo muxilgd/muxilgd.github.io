@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+  李根多的多模态量化项目详解，入口来自主页和站内目录。
+  正文、数据和章节锚点均随 HTML 提供，禁用脚本时仍可读，静态资源使用相对路径。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>多模态大模型的NVFP4 训练后量化 · 李根多</title>
+  <meta name="description" content="把权重换成 4 位浮点后，模型回答图像文字问题的准确率提高了。把激活也压到 4 位，准确率却跌到个位数。两组实验让我把权重和激活分开评估。">
+  <meta name="theme-color" content="#f8faff">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="projects.css">
+  <script defer src="projects.js"></script>
+</head>
+<body id="top" class="study quantization">
+  <a class="skip" href="#main">跳到正文</a>
+  <!-- 各页都能直接从外部打开，保留简历、主页和联系方式的独立入口。 -->
+  <header>
+    <div class="container navrow">
+      <a class="brand" href="index.html" aria-label="李根多的个人主页"><img src="icon.svg" width="32" height="32" alt="">Genduo Li</a>
+      <nav aria-label="主导航"><a href="index.html#projects">项目作品</a><a href="index.html#experience">个人经历</a><a href="index.html#honors">荣誉奖项</a></nav>
+      <div class="social"><a href="resume.pdf">简历 PDF</a><a class="contact" href="index.html#contact">联系我 ↗</a></div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="mast">
+      <div class="container cover">
+        <div>
+          <a class="back" href="index.html#quant">← 返回项目作品</a>
+          <p class="byline">本科毕业设计 · 独立完成 · 2025.11 至 2026.05</p>
+          <h1>多模态大模型的<br>NVFP4 训练后量化</h1>
+          <p class="standfirst">把权重换成 4 位浮点后，模型回答图像文字问题的准确率提高了。把激活也压到 4 位，准确率却跌到个位数。两组实验让我把权重和激活分开评估。</p>
+        </div>
+        <!-- 两根柱都用同一个 0 至 100% 量程，权重、模型和补偿秩比例相同。 -->
+<figure class="plate drop">
+  <figcaption><b>TextVQA 准确率</b><span>3B · CMC 0.05</span></figcaption>
+  <div><span>W4A8</span><i style="--value:80.5%"></i><b>80.50%</b></div>
+  <div><span>W4A4</span><i style="--value:6.25%"></i><b>6.25%</b></div>
+  <p>同一组对照中，文本困惑度只从 11.949 升到 12.249。</p>
+</figure>
+      </div>
+    </div>
+    <div class="container reading">
+      <!-- 长文目录使用稳定的片段地址，可转发其中一章。窄屏时目录移动到正文上方。 -->
+      <nav id="contents" class="contents" aria-label="文章目录">
+        <b>本文目录</b>
+        <a href="#problem"><span>01</span>研究问题</a>
+        <a href="#block"><span>02</span>4/6 逐块选择</a>
+        <a href="#cache"><span>03</span>推理与缓存</a>
+        <a href="#setup"><span>04</span>校准与评测</a>
+        <a href="#results"><span>05</span>3B 权重对照</a>
+        <a href="#activation"><span>06</span>W4A4 失败案例</a>
+        <a href="#scope"><span>07</span>7B 验证与局限</a>
+        <a href="#top" class="to-top">↑ 回到顶部</a>
+      </nav>
+      <article class="story" aria-label="多模态量化项目记录">
+        <!-- 研究问题。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="problem">
+          <h2><small>01</small>同样是 4 位，权重该落在哪些值上</h2>
+          <p>我的本科毕设题目是《硬件友好的多模态大模型量化算法研究与实现》。模型同时读图像和文字，同一个通道在两种输入下的取值范围可能相差很大。如果按较大的范围选量化步长，较小的值取整后可能挤在同一档。图像问答又恰好需要保留很多细微差别。</p>
+          <p>我以 MASQuant 的模态感知平滑为基础。对一个线性层，可以把某个输入通道除以缩放值，同时把对应的权重乘上这个值。在全精度下两项抵消，加入舍入操作后，误差会随缩放值变化。文本和图像分别学习平滑参数，能让两种输入各自调整取值范围。</p>
+          <p>我保留这段流程，用自己在 PyTorch 中实现的 NVFP4 量化器替换原来的 INT4 权重量化器。前者的 E2M1 格式有 1 位符号、2 位指数和 1 位尾数。正半轴上的可表示值是 <code>0、0.5、1、1.5、2、3、4、6</code>，相邻值之间的间距会变。怎样缩放一整块权重，直接影响有多少值能就近落在这些刻度上。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 4/6 逐块选择。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="block">
+          <h2><small>02</small>一块权重怎样在 4 和 6 之间选</h2>
+          <p>我把权重整理成每行 16 个元素的块。设块内最大绝对值为 m，一种候选用 m / 6 作为缩放值，另一种用 m / 4。每个权重先除以缩放值，舍入到最近的 E2M1 值，再乘回缩放值。得到两组重构结果之后，逐块保留均方误差（MSE）更小的那组。</p>
+          <p>单看最大值，两种候选都可以让它恰好落在刻度上。区别来自同一块里的另外 15 个值。例如 m = 6，权重 4.5 在第一种方案中会重构为 4，在第二种方案中恰好等于 3 × 1.5。要决定用哪种方案，还得合计整个块的误差。</p>
+          <!-- 交互使用教学输入，固定 15 个数，只改变最后一个。脚本缺失时仍保留上下文与静态结论。 -->
+          <div class="lab dynamic" id="scale-lab" hidden>
+            <div class="control"><label for="peak">调整块内最大值 m</label><output for="peak" id="peak-value">6.00</output></div>
+            <input type="range" id="peak" min="4.5" max="9" step="0.25" value="6">
+            <div class="ends"><span>4.5</span><span>9.0</span></div>
+            <div class="weights" aria-label="示意输入的 16 个权重"></div>
+            <div class="candidates">
+              <div><b>候选 4</b><span></span><strong></strong></div>
+              <div><b>候选 6</b><span></span><strong></strong></div>
+            </div>
+            <p id="winner" aria-live="polite"></p>
+            <p class="fine">教学算例只演示 E2M1 最近邻舍入，省略缩放因子自身的低精度舍入。输入为构造的 16 个数，与模型评测分开。</p>
+          </div>
+          <p><noscript>构造一组示例，前 15 个数取 0、0.5、−0.5、1、−1.5、1.5、2、−2、2.5、−3、3、3.5、−4、4 和 −4.5，最后一个数为 m。</noscript>这组示例在 m = 6 时选 6，改为 5 时会选 4。在 PyTorch 里，我用张量运算同时比较所有块的误差，按块选出缩放值，省去了 Python 逐块循环。</p>
+          <p>在平滑参数训练期间，前向传播保留舍入造成的误差，反向传播用直通估计器传递梯度。量化器输出保持原始形状和数据类型，后面的层可以沿用原有接口。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 推理与缓存。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="cache">
+          <h2><small>03</small>推理时怎样避免反复量化权重</h2>
+          <p>权重在一次评测过程中是固定的，激活则随图片和问题变化。我把两者分开处理。W4A8 中的 W4 指 4 位权重，A8 指 8 位激活。对权重可以预先完成逐块选择并缓存结果，对激活则在每次前向传播时按 token 动态计算 INT8 缩放值。</p>
+          <div class="pipeline">
+            <div><b>CPU 备份</b>保存原始权重<br>供失败时恢复</div>
+            <div><b>GPU 量化</b>分模态依次处理<br>缓存重构权重</div>
+            <div><b>模型前向</b>复用权重缓存<br>激活动态量化</div>
+          </div>
+          <p>如果在 GPU 上同时保留原始权重、各模态的权重和中间结果，建立缓存本身就可能耗尽显存。我把原始权重先备份到 CPU，按模态依次处理并释放中间量。若中途显存不足，就恢复原始权重，回到每次前向实时量化的路径。这样一次失败不会留下部分层已量化、部分层仍是原值的状态。</p>
+          <p>开启跨模态补偿（CMC）时，文本和视觉可以共享主权重，视觉分支额外计算一个低秩修正。改了权重量化格式，修正所针对的残差也会变。我把权重格式和缩放规则纳入适配器缓存的区分条件，同一校准与平滑配置下的白化矩阵则可以复用。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 校准与评测。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="setup">
+          <h2><small>04</small>怎样让两组实验可比</h2>
+          <p>主实验用 Qwen2.5-VL-3B-Instruct，在单张 80 GB A800 上做 PyTorch 模拟量化。原始 INT4 和 NVFP4 加 4/6 两组共用模型、校准数据、平滑训练流程与评测设置。主要对照先关闭 CMC，让两组都使用按 token 动态量化的 INT8 激活。</p>
+          <p>平滑阶段用了 128 个图文混合校准样本，批大小为 1，用 AdamW 训练 2 轮。启用补偿时，另用 128 个视觉校准样本估计白化矩阵。模型只处理文本和图像，低秩补偿放在视觉分支。</p>
+          <div class="table-box words" role="region" aria-label="三种评测分别检查什么" tabindex="0">
+            <table>
+              <caption>三种评测分别检查什么</caption>
+              <thead><tr><th scope="col">评测</th><th scope="col">输入与范围</th><th scope="col">指标</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">WikiText2</th><td>完整测试集，窗口长度 2,048</td><td>困惑度 PPL，越低越好</td></tr>
+                <tr><th scope="row">ScienceQA</th><td>4,241 个图文科学问答样本</td><td>准确率，越高越好</td></tr>
+                <tr><th scope="row">TextVQA</th><td>4,995 个图像文字问答样本</td><td>准确率，越高越好</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>问答任务用贪心解码，最多生成 128 个新 token。所有配置固定随机种子为 2。下面的表格保留了毕设汇总表中的 13 组结果，方便在相同模型和相同补偿设置下逐项比较。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 3B 权重对照。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="results">
+          <h2><small>05</small>换掉权重量化器之后</h2>
+          <div class="table-box pairs" role="region" aria-label="Qwen2.5-VL-3B · W4A8，按 CMC 秩比例分组" tabindex="0">
+            <table>
+              <caption>Qwen2.5-VL-3B · W4A8，按 CMC 秩比例分组</caption>
+              <thead><tr><th scope="col">权重</th><th scope="col">CMC</th><th scope="col">PPL ↓</th><th scope="col">ScienceQA ↑</th><th scope="col">TextVQA ↑</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">INT4</th><td>关闭</td><td>19.025</td><td>77.41%</td><td>69.31%</td></tr>
+                <tr><th scope="row">NVFP4</th><td>关闭</td><td>11.937</td><td>82.53%</td><td>81.64%</td></tr>
+                <tr><th scope="row">INT4</th><td>0.05</td><td>19.015</td><td>77.34%</td><td>66.67%</td></tr>
+                <tr><th scope="row">NVFP4</th><td>0.05</td><td>11.949</td><td>82.13%</td><td>80.50%</td></tr>
+                <tr><th scope="row">INT4</th><td>0.10</td><td>19.015</td><td>77.20%</td><td>66.73%</td></tr>
+                <tr><th scope="row">NVFP4</th><td>0.10</td><td>11.949</td><td>82.03%</td><td>80.38%</td></tr>
+                <tr><th scope="row">INT4</th><td>0.20</td><td>19.015</td><td>77.32%</td><td>67.51%</td></tr>
+                <tr><th scope="row">NVFP4</th><td>0.20</td><td>11.949</td><td>82.13%</td><td>81.38%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>只看前两行，TextVQA 从 69.31% 提高到 81.64%，增加 <strong>12.33 个百分点</strong>。ScienceQA 增加 5.12 个百分点，WikiText2 困惑度下降 7.088。三项指标在这组条件下都改善了。</p>
+          <p>再沿着 NVFP4 的几行往下看。启用 CMC 后，TextVQA 在 80.38% 到 81.38% 之间，都低于关闭时的 81.64%。把秩比例从 0.05 加到 0.10，准确率还略降了 0.12 个百分点。对这组实验，共享主权重的价值在于减少重复存储，单看准确率并没有额外收益。</p>
+          <p>这和<a href="masquant.html#shift">课程项目里对低秩补偿的观察</a>可以放在一起理解。逼近一个线性层的输出误差和模型回答整道题的准确率，衡量的是不同的结果。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- W4A4 失败案例。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="activation">
+          <h2><small>06</small>只看困惑度，会漏掉什么</h2>
+          <p>我把权重量化方案固定为 NVFP4 加 4/6，再将激活从 INT8 换为 4 位浮点。比较时要先把 CMC 秩比例固定在同一档。以 0.05 为例，这时 W4A8 的 TextVQA 起点是 80.50%。</p>
+          <div class="table-box " role="region" aria-label="Qwen2.5-VL-3B · W4A4，权重和激活都使用 NVFP4" tabindex="0">
+            <table>
+              <caption>Qwen2.5-VL-3B · W4A4，权重和激活都使用 NVFP4</caption>
+              <thead><tr><th scope="col">CMC</th><th scope="col">PPL ↓</th><th scope="col">ScienceQA ↑</th><th scope="col">TextVQA ↑</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">0.05</th><td>12.249</td><td>76.02%</td><td>6.25%</td></tr>
+                <tr><th scope="row">0.10</th><td>12.249</td><td>76.28%</td><td>6.65%</td></tr>
+                <tr><th scope="row">0.20</th><td>12.249</td><td>76.28%</td><td>5.55%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <aside class="note"><b>同一组比较，三个任务给出了很不一样的信号</b><p>WikiText2 困惑度从 11.949 升到 12.249，只增加 0.300。ScienceQA 下降 6.11 个百分点。TextVQA 从 80.50% 降到 6.25%，下降了 74.25 个百分点。</p></aside>
+          <p>如果只测文本续写，很容易低估 4 位激活的代价。把补偿比例提高到 0.10 和 0.20，TextVQA 仍然低于 7%。这个结果支持在这组图文问答配置里保留 INT8 激活。至于误差在哪个视觉层开始放大，还需要逐层替换精度才能判断。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 7B 验证与局限。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="scope">
+          <h2><small>07</small>换成 7B，结论能走多远</h2>
+          <div class="table-box " role="region" aria-label="Qwen2.5-VL-7B · W4A8，两组 CMC 秩比例均为 0.05" tabindex="0">
+            <table>
+              <caption>Qwen2.5-VL-7B · W4A8，两组 CMC 秩比例均为 0.05</caption>
+              <thead><tr><th scope="col">权重</th><th scope="col">PPL ↓</th><th scope="col">ScienceQA ↑</th><th scope="col">TextVQA ↑</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">INT4</th><td>17.267</td><td>80.92%</td><td>76.32%</td></tr>
+                <tr><th scope="row">NVFP4</th><td>9.620</td><td>87.67%</td><td>85.84%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>在这组 7B 实验里，NVFP4 加 4/6 的 TextVQA 比 INT4 高 9.52 个百分点。这里只跑了 0.05 一档，有意义的比较是同一张表的上下两行。3B 关闭补偿时的结果不能直接当成 7B 的基线。</p>
+          <p>还有一个我希望补上的对照。实验同时改了权重格式和逐块缩放策略，还缺一组只用固定 6 缩放的 NVFP4。加入这一组，才能分清有多少收益来自浮点刻度，有多少来自逐块选择。当前也没有同一环境的完整 FP16 基线或多随机种子复测。</p>
+          <p>这些实验通过模拟量化评估模型质量。要回答原生 FP4 的吞吐和显存收益，还需要实际打包权重，并在支持相应计算的硬件上测量加载、首个 token 延迟和生成速度。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <div class="follow">
+          <a href="index.html#projects">← 全部项目</a>
+          <a href="masquant.html">MASQuant 课程实验 →</a>
+        </div>
+      </article>
+    </div>
+  </main>
+  <footer><div class="container bottom"><a href="index.html">李根多 · Genduo Li</a><a href="#top">回到顶部 ↑</a></div></footer>
+</body>
+</html>

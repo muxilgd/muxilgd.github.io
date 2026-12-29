@@ -1,0 +1,259 @@
+/*
+ * 主页项目入口与三篇项目长文的共享样式，加载在 style.css 之后。
+ * 文章使用独立的 .study 作用域。正文和实验数据无需脚本，长表在窄屏内单独滚动。
+ */
+
+/* 首页先展示长文和专题入口，把速览保留给不想离开首页的读者。 */
+.chapters, .read, .resources, .follow { display: flex; align-items: center; flex-wrap: wrap }
+.chapters { gap: 6px 24px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); color: #40516c; font-size: 14px }
+.chapters a { padding-block: 7px }
+.read, .chapters .read, .demo-links .read { background: #edf3ff; color: #194ad9; padding: 10px 15px; font-size: 15px; font-weight: 630; line-height: 1.55; border-radius: 9px }
+#quant .read { background: #f4efff; color: #6336b7 }
+.chapters .read:hover, .demo-links .read:hover, #quant .read:hover { background: var(--blue); color: white; text-decoration: none }
+.project summary { color: var(--muted); font-size: 14px; font-weight: 500 }
+.project summary:hover { color: var(--blue) }
+.project details { margin-top: 7px }
+.demo .demo-links { flex-wrap: wrap; gap: 10px 18px }
+.demo-links a { min-height: 40px }
+.demo-links .read { background: #e5f7f4; color: #066c60 }
+
+/* 不同主题使用与首页图表相近的强调色，目录、示意图和章节编号共用。 */
+.study { --accent: #1d4fd4; --wash: #edf3ff; --bar: #3366fa; background: white; overflow-wrap: anywhere }
+.quantization { --accent: #6341b5; --wash: #f3efff; --bar: #8055df }
+.masquant { --accent: #07695e; --wash: #e7f7f3; --bar: #0b9684 }
+.mast { border-bottom: 1px solid var(--line); background: linear-gradient(115deg,#fff, var(--wash)); position: relative }
+.mast::before {
+  content: ""; position: absolute; inset: 0 0 0 45%; pointer-events: none;
+  background: radial-gradient(#8294ba56 1px, transparent 1.2px) 0 0/16px 16px;
+  mask-image: linear-gradient(to right, transparent, black 55%);
+}
+.cover { position: relative; display: grid; align-items: center; grid-template-columns: 1.35fr 1fr; gap: 7%; padding: 33px 0 55px }
+.back { font-size: 14px; font-weight: 520; color: var(--muted); display: inline-block; padding: 6px 0 }
+.byline { margin: 26px 0 11px; color: var(--accent); font-weight: 570; font-size: 14px }
+.study h1 { display: block; font-size: clamp(34px,3.55vw,53px); line-height: 1.24; letter-spacing: -.04em; text-wrap: balance }
+.standfirst { font-size: 17px; margin-top: 18px; color: #465772; line-height: 1.9 }
+.plate {
+  background: #fffffff5; margin: 34px 0 0; padding: 27px 28px; border-radius: 18px; border: 1px solid #dae2f0;
+  box-shadow: 0 10px 40px #263e7610; font-variant-numeric: tabular-nums;
+}
+.plate figcaption, .control, .ends { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.plate figcaption { margin-bottom: 20px; font-size: 16px; letter-spacing: -.02em }
+.plate figcaption span { color: var(--accent); font-size: 13px; font-weight: 580 }
+.plate p { font-size: 14px; margin-top: 18px; line-height: 1.7 }
+
+/* 首屏只呈现一组真实数据或计算示意。掩码中每行严格为 16 个槽位，手机上随容器缩小。 */
+.mask > div > div { display: grid; grid-template-columns: 49px repeat(16, 1fr); gap: 4px; align-items: center; margin-top: 7px }
+.mask small { color: var(--muted); font: 12px var(--mono) }
+.mask div b, .mask div i { aspect-ratio: 1 / 1.25; border-radius: 3px; background: #dfe7f8 }
+.mask div b, .drop i { background: var(--bar) }
+.drop > div, .meter { display: grid; grid-template-columns: 46px 1fr 60px; align-items: center; gap: 12px; font-size: 14px; margin: 12px 0; font-variant-numeric: tabular-nums }
+.drop i, .meter i { width: var(--value); height: 17px; border-radius: 0 4px 4px 0 }
+.drop div b, .meter b { text-align: right; color: var(--accent) }
+.routing div { display: grid; grid-template-columns: 44px 1fr 22px 1fr; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; text-align: center }
+.routing small { font-size: 14px; text-align: left }
+.routing i, .routing div b { background: var(--wash); border-radius: 6px; color: var(--accent); padding: 10px 2px; font-style: normal; font-weight: 600 }
+.routing div b { color: white; background: var(--accent) }
+
+/* 桌面目录保留在视口内，正文限制行宽，避免大屏阅读时难以找到下一行。 */
+.reading { display: grid; grid-template-columns: 222px minmax(0,764px); gap: 0 min(8vw,96px); padding: 55px 0 75px }
+.contents { display: flex; flex-direction: column; align-items: stretch; gap: 3px; position: sticky; top: 30px; align-self: start; font-size: 14px; font-weight: 500 }
+.contents b { padding: 4px 12px 13px; font-size: 16px; color: var(--ink) }
+.contents a { display: flex; gap: 14px; align-items: center; padding: 11px 12px; border-radius: 8px; min-height: 42px }
+.contents a span { color: var(--accent); font: 13px var(--mono) }
+.contents a:hover, .contents a[aria-current] { background: var(--wash); color: var(--accent) }
+.contents a[aria-current] { font-weight: 650 }
+.contents .to-top { margin-top: 15px; color: var(--muted) }
+.story { min-width: 0; color: #20324a; font-size: 17px }
+/* 桌面侧边目录常驻，窄屏在每节末尾另给一个返回目录的入口。 */
+.story .jump { display: none }
+.story section { padding-bottom: 42px }
+.story section + section { padding-top: 42px; border-top: 1px solid var(--line); scroll-margin-top: -18px }
+.story h2 { color: var(--ink); font-size: 28px; letter-spacing: -.025em; line-height: 1.5; text-wrap: balance; margin-bottom: 17px; align-items: baseline; gap: 13px }
+.story h2 small { font: 550 17px var(--mono); color: var(--accent); letter-spacing: -.04em }
+.story h3 { margin-top: 28px; font-size: 20px; line-height: 1.65 }
+.story p { color: #33435c; line-height: 1.98; margin: 15px 0 0 }
+.story strong { color: var(--accent) }
+.story code { font: 500 .91em/1.65 var(--mono); border-radius: 4px; color: var(--accent); background: var(--wash); padding: 2px 4px; overflow-wrap: anywhere }
+.story p a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px }
+.story p a:hover { text-decoration-thickness: 2px }
+.note, .formula { margin: 24px 0 0; padding: 21px 25px; background: var(--wash); border-left: 3px solid var(--bar); border-radius: 0 12px 12px 0 }
+.note p, .formula p { font-size: 16px; line-height: 1.85; margin-top: 7px }
+.formula code { display: block; padding: 0; margin-top: 10px; font-size: 16px; line-height: 1.8 }
+.formula b, .note b { color: var(--accent) }
+.pipeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 22px 0 }
+.pipeline div { position: relative; background: var(--wash); padding: 17px 10px; border-radius: 10px; text-align: center; font-size: 14px; line-height: 1.75 }
+.pipeline b { display: block; padding-bottom: 5px; color: var(--accent); font-size: 16px }
+.pipeline div + div::before { position: absolute; content: "→"; display: grid; place-items: center; inset: 0 auto 0 -28px; width: 28px; font-size: 20px; color: var(--bar) }
+
+/* 保留表格的列关系和键盘横向滚动，避免指标错列。配对实验用浅色逐对区分。 */
+.table-box { border: 1px solid var(--line); border-radius: 13px; margin-top: 22px; overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.6; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
+caption, .schedule figcaption { text-align: left; font: 600 15px/1.65 var(--sans); padding: 15px 18px; color: var(--ink); white-space: normal; text-wrap: balance }
+th, td { font-weight: 450; border-top: 1px solid var(--line); padding: 11px 16px }
+thead th { background: var(--wash); color: var(--accent); font-weight: 600; font-size: 14px }
+td:first-child, th:first-child { text-align: left; font-weight: 570 }
+.words table { text-align: left; white-space: normal }
+.words th { white-space: nowrap }
+.words td { overflow-wrap: normal }
+.pairs tr:nth-child(2n), .rank-table .highlight { background: #f8f9fc }
+.rank-table .highlight { background: var(--wash); color: var(--accent) }
+.schedule { margin: 22px 0 0; border: 1px solid var(--line); border-radius: 13px; padding: 0 18px 18px }
+.schedule figcaption { padding-inline: 0 }
+.schedule div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px }
+.schedule span, .schedule div b { display: grid; place-content: center; color: var(--accent); background: var(--wash); text-align: center; font-size: 15px; font-weight: 600; border-radius: 7px; padding: 9px 1px }
+.schedule small { display: block; font-size: 13px; margin-top: 3px; color: var(--muted); font-weight: 400 }
+.schedule div b { background: #f0f2f6; color: var(--muted) }
+
+/* 单选按钮控制分块示意图，3 个候选都只有第一批的 15 个有效位置。 */
+.lab { margin: 22px 0; padding: 25px; background: linear-gradient(135deg,var(--wash),#f9fbff); min-width: 0; border: 1px solid var(--line); border-radius: 16px }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0 6px; position: relative }
+.tiles input { position: absolute; clip-path: inset(50%); width: 1px; height: 1px }
+.tiles label { display: grid; place-items: center; font-size: 15px; font-weight: 600; text-align: center; border-radius: 8px; padding: 10px 0; color: #455875; cursor: pointer }
+.tiles input:checked + label, .tiles label:hover { color: var(--accent); background: white; box-shadow: 0 2px 10px #1d4fd412 }
+.tiles input:focus-visible + label { outline: 2px solid var(--accent) }
+.tile-view { display: none; grid-column: 1/-1; grid-template-columns: 38% 1fr; gap: 6%; align-items: center; min-height: 275px; padding: 20px 0 6px }
+#tile-0:checked ~ .view-0, #tile-1:checked ~ .view-1, #tile-2:checked ~ .view-2 { display: grid }
+.tile-grid { display: grid; grid-template-columns: repeat(var(--cols),1fr); gap: 4px }
+.tile-grid > *, .key > * { border-radius: 4px; height: 27px; display: grid; place-content: center; background: white; color: var(--accent); font: 550 14px var(--mono) }
+.tile-grid b, .key b { background: var(--bar); color: white }
+.tile-grid i, .key span { background: repeating-linear-gradient(135deg,#d4def2 0px 2px,#e3ebfc 2px 6px) }
+.tile-view strong { font-size: 24px }
+.tile-view p { font-size: 15px; line-height: 1.85; margin-top: 9px }
+.tiles .key { grid-column: 1/-1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted) }
+.key > * { width: 20px; height: 20px; font-size: 12px }
+
+/* 滑块只映射到本页示例输入或真实试验点。标色之外保留数值和文字，便于键盘读者比较。 */
+.control label { font-weight: 600; font-size: 16px }
+.control output { font: 600 23px var(--mono); color: var(--accent) }
+.dynamic input { width: 100%; accent-color: var(--accent); margin: 5px 0 0; cursor: pointer; height: 32px }
+.ends, .story .fine { color: #53627a; font-size: 13px; line-height: 1.7; margin: 0 }
+.weights { display: grid; grid-template-columns: repeat(8,1fr); gap: 4px; margin-top: 17px }
+.weights span { display: grid; place-content: center; height: 33px; background: white; border-radius: 5px; color: #465470; font: 14px var(--mono) }
+.weights span:last-child { background: var(--accent); color: white }
+.candidates, .error-grid { display: grid; grid-template-columns: 1fr 1fr; margin-top: 18px; gap: 14px }
+.candidates div, .error-grid > div { border: 1px solid var(--line); padding: 16px; border-radius: 12px; background: white }
+.candidates .selected { border: 2px solid var(--bar); padding: 15px }
+.candidates span { display: block; font-size: 14px; margin: 6px 0; font-variant-numeric: tabular-nums }
+.candidates strong { font: 600 17px var(--mono) }
+.dynamic > p:not(.fine) { color: var(--accent); font-size: 15px; font-weight: 600; margin-bottom: 6px }
+.error-grid h3 { font-size: 16px; margin: 0 }
+.meter { grid-template-columns: 60px 1fr 54px; font-size: 13px; gap: 6px }
+.meter i { background: var(--bar); height: 11px }
+.meter:first-of-type i { background: #8197b9 }
+.meter b { font: 550 13px var(--mono) }
+.resources { gap: 12px; margin: 22px 0 }
+.resources a { color: var(--accent); background: var(--wash); padding: 12px 16px; font-size: 15px; border-radius: 9px; font-weight: 600 }
+.resources a:hover { background: var(--accent); color: white }
+.follow { border-top: 1px solid var(--line); padding-top: 28px; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 15px }
+.follow a:last-child { color: var(--accent) }
+.study footer { padding: 27px 0; background: var(--wash) }
+.study footer .bottom { border: 0; padding-top: 0 }
+
+/* 目录在低矮屏幕解除固定，平板改为顶部两栏，手机阅读时不悬浮遮盖正文。 */
+@media (max-height: 520px) { .contents { position: static } }
+@media (max-width: 1040px) {
+  .cover { grid-template-columns: 1.2fr 1fr; gap: 5% }
+  .reading { gap: 0 4%; grid-template-columns: 194px minmax(0,1fr) }
+  .plate { padding: 20px }
+  .contents a { gap: 9px }
+  .error-grid { grid-template-columns: 1fr }
+  .demo .demo-links { max-width: 180px }
+  .chapters { gap: 8px 17px }
+}
+@media (max-width: 880px) {
+  .reading { display: block; max-width: 720px; padding-top: 28px }
+  .contents { display: grid; grid-template-columns: 1fr 1fr; position: static; margin-bottom: 32px; border-bottom: 1px solid var(--line); padding-bottom: 22px }
+  .contents b { grid-column: 1/-1; padding: 0 4px 6px }
+  .contents a { padding: 8px 4px }
+  .contents .to-top { display: none }
+  .story .jump { display: block; width: fit-content; margin: 16px 0 -10px auto; padding: 10px 0 10px 14px; color: var(--accent); font-size: 14px }
+  .standfirst { font-size: 16px }
+  .mask > div > div { gap: 2px; grid-template-columns: 42px repeat(16, 1fr) }
+  .plate figcaption { font-size: 15px }
+  .plate figcaption span { font-size: 12px }
+}
+@media (max-width: 800px) {
+  .demo .demo-links { max-width: none }
+  .cover { grid-template-columns: minmax(0,1fr); gap: 0; padding: 20px 0 32px; max-width: 720px }
+  .byline { margin: 17px 0 9px }
+  .study h1 { font-size: 36px }
+  .standfirst { margin-top: 14px }
+  .plate { margin-top: 22px }
+  .mask div b, .mask div i { aspect-ratio: auto; height: 20px }
+}
+@media (max-width: 680px) {
+  .chapters { gap: 3px 15px; font-size: 13px }
+  .chapters .read { width: 100%; justify-content: center; margin-bottom: 6px }
+  .demo .demo-links { width: 100%; justify-content: space-evenly; gap: 5px 12px }
+  .demo-links .read { width: 100%; justify-content: center; padding: 9px 11px }
+  .study .social { font-size: 13px; gap: 12px }
+  .study .contact { padding-inline: 10px }
+  .study h1 { font-size: 33px }
+  .study .mast::before { opacity: .45 }
+  .plate { padding: 18px 16px; border-radius: 14px }
+  .plate p { font-size: 13px; margin-top: 12px }
+  .plate figcaption { margin-bottom: 14px }
+  .contents { font-size: 13px; gap: 0 8px; align-items: start }
+  .contents a { gap: 6px }
+  .contents a span { font-size: 12px }
+  .reading { padding-bottom: 40px }
+  .story { font-size: 16px }
+  .story h2 { font-size: 22px; line-height: 1.55; gap: 10px; margin-bottom: 12px }
+  .story h2 small { font-size: 15px }
+  .story h3 { font-size: 18px }
+  .story p { line-height: 1.88; margin-top: 12px }
+  .story section { padding-bottom: 30px }
+  .story section + section { padding-top: 32px; scroll-margin-top: -8px }
+  .note, .formula, .lab { padding: 16px; border-radius: 10px }
+  .formula code, .note p, .formula p { font-size: 15px }
+  .pipeline { grid-template-columns: 1fr; gap: 23px }
+  .pipeline div { padding: 10px; display: grid; grid-template-columns: 1fr 1.15fr; align-items: center }
+  .pipeline b { padding: 0; font-size: 15px }
+  .pipeline div + div::before { content: "↓"; inset: -23px 0 auto; height: 23px; width: 100% }
+  .table-box { border-radius: 10px }
+  table, thead th { font-size: 13px }
+  th, td { padding: 9px 7px }
+  /* 任务名保持完整，解释列可换行，避免把 TextVQA 拆成两行。 */
+  .words th { white-space: normal; overflow-wrap: normal }
+  .words thead th, .quantization .words th { white-space: nowrap }
+  .words td { min-width: 94px }
+  caption, .schedule figcaption { font-size: 14px; padding: 12px }
+  .schedule { padding: 0 9px 10px }
+  .schedule div { gap: 4px }
+  .schedule div b, .schedule span { font-size: 13px }
+  .schedule small { font-size: 11px }
+  .tiles { gap: 0 3px }
+  .tiles label { font-size: 13px }
+  .tile-view { grid-template-columns: 1fr; gap: 14px; padding-top: 15px }
+  .tile-grid { height: 191px; gap: 3px; grid-auto-rows: 1fr }
+  .tile-grid > * { height: auto; font-size: 13px }
+  .tile-view strong { font-size: 20px }
+  .tiles .key { font-size: 12px; gap: 4px }
+  .weights { grid-template-columns: repeat(4,1fr) }
+  .candidates { gap: 6px }
+  .candidates div { padding: 10px }
+  .candidates .selected { padding: 9px }
+  .candidates strong, .candidates span { font-size: 13px }
+  .resources { gap: 8px }
+  .resources a { padding: 10px 12px; font-size: 14px }
+  .follow { font-size: 14px }
+}
+@media (max-width: 365px) {
+  .study .contact { padding: 7px }
+  .study .social { gap: 9px }
+  .study .brand { font-size: 16px }
+  .study .brand img { width: 23px }
+  .contents { grid-template-columns: 1fr }
+  .lab { padding: 12px }
+  .schedule small { font-size: 10px }
+  .candidates strong, .candidates span { font-size: 12px }
+  .routing div { gap: 4px; font-size: 12px }
+}
+
+/* 在极窄屏压缩数值列的内边距，仍给表格保留原生滚动作为大字体回退。 */
+@media (max-width: 385px) {
+  .table-box th, .table-box td { padding: 10px 4px; font-size: 12px }
+  .words td { min-width: 80px }
+  .pairs th, .pairs td { padding-inline: 3px }
+  .pairs thead th { font-size: 11px }
+}

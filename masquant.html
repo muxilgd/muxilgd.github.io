@@ -1,0 +1,154 @@
+<!doctype html>
+<!--
+  李根多的MASQuant 课程项目详解，入口来自主页和站内目录。
+  正文、数据和章节锚点均随 HTML 提供，禁用脚本时仍可读，静态资源使用相对路径。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MASQuant 交互实验 · 李根多</title>
+  <meta name="description" content="在新的同分布样本上，白化后的低秩补偿明显减小了误差。换一种视觉输入分布，结果却反了过来。我们用一个能在 CPU 上重跑的小实验解释这件事。">
+  <meta name="theme-color" content="#f8faff">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="projects.css">
+  <script defer src="projects.js"></script>
+</head>
+<body id="top" class="study masquant">
+  <a class="skip" href="#main">跳到正文</a>
+  <!-- 各页都能直接从外部打开，保留简历、主页和联系方式的独立入口。 -->
+  <header>
+    <div class="container navrow">
+      <a class="brand" href="index.html" aria-label="李根多的个人主页"><img src="icon.svg" width="32" height="32" alt="">Genduo Li</a>
+      <nav aria-label="主导航"><a href="index.html#projects">项目作品</a><a href="index.html#experience">个人经历</a><a href="index.html#honors">荣誉奖项</a></nav>
+      <div class="social"><a href="resume.pdf">简历 PDF</a><a class="contact" href="index.html#contact">联系我 ↗</a></div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="mast">
+      <div class="container cover">
+        <div>
+          <a class="back" href="index.html#course">← 返回项目作品</a>
+          <p class="byline">课程小组作品 · Group 10</p>
+          <h1>MASQuant 交互实验</h1>
+          <p class="standfirst">在新的同分布样本上，白化后的低秩补偿明显减小了误差。换一种视觉输入分布，结果却反了过来。我们用一个能在 CPU 上重跑的小实验解释这件事。</p>
+        </div>
+        <!-- 视觉输入在主矩阵之外还有残差路径，文本输入只走共享主路径。 -->
+<figure class="plate routing">
+  <figcaption><b>共享主权重</b><span>两种模态</span></figcaption>
+  <div><small>文本</small><i>共享矩阵</i><span>→</span><b>输出</b></div>
+  <div><small>视觉</small><i>共享矩阵</i><span>＋</span><b>低秩修正</b></div>
+  <p>主矩阵只存一份，视觉 token 额外计算一项。</p>
+</figure>
+      </div>
+    </div>
+    <div class="container reading">
+      <!-- 长文目录使用稳定的片段地址，可转发其中一章。窄屏时目录移动到正文上方。 -->
+      <nav id="contents" class="contents" aria-label="文章目录">
+        <b>本文目录</b>
+        <a href="#idea"><span>01</span>课程作品与分工</a>
+        <a href="#residual"><span>02</span>低秩补偿原理</a>
+        <a href="#design"><span>03</span>实验怎样构造</a>
+        <a href="#shift"><span>04</span>改变秩与输入分布</a>
+        <a href="#reproduce"><span>05</span>复核与原始资料</a>
+        <a href="#top" class="to-top">↑ 回到顶部</a>
+      </nav>
+      <article class="story" aria-label="MASQuant 课程项目记录">
+        <!-- 课程作品与分工。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="idea">
+          <h2><small>01</small>视觉和文本能不能共用一份权重</h2>
+          <p>这是我们课程第 10 组围绕 MASQuant 论文做的交互讲解。我在本科毕设里研究的是怎样量化权重，这个小组项目则把注意力放在一个更具体的问题上。文本和图像各自做完平滑以后，理想的权重矩阵已经不同了。如果只保留一份，另一种模态损失了什么？</p>
+          <div class="resources"><a href="https://muxilgd.github.io/masquant-explained/">体验完整交互演示 ↗</a><a href="https://github.com/muxilgd/masquant-explained">查看小组源码 ↗</a></div>
+          <p>打开演示，把量化位数保持在 4 位，再把视觉输入的倍率从 1 调到 64，观察第 2 个通道的数值。一个通道的峰值升高，共用的量化步长也会变大。原本可以区分的两个较小数值可能落到同一个刻度。演示在这一步单独展示激活舍入，便于看清误差从哪里来。</p>
+          <p>模态感知平滑允许文本和视觉分别选缩放值。将输入按通道除以缩放值的同时，权重对应的行要乘回同样的值。于是两种输入需要不同的权重。如果把文本路径的量化权重当作共享主矩阵，就可以把视觉路径缺少的部分单独拿出来算。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 低秩补偿原理。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="residual">
+          <h2><small>02</small>只修正会影响输出的那部分误差</h2>
+          <p>设视觉输入平滑后为 Z，共享的量化权重为 B，视觉路径理想权重与 B 的差为 Δ。忽略激活舍入时，视觉层可以写成两个乘积之和。</p>
+          <div class="formula"><b>视觉分支的计算</b><code>Z × (B + Δ) ≈ Z × B + (Z × U) × V</code><p>U 和 V 两个小矩阵的乘积近似 Δ，二者之间的维度就是秩 r。文本输入只需要左边的主路径。</p></div>
+          <p>在这个 64 × 64 的小实验里，直接存完整残差要 4,096 个数。若 r = 6，两个因子一共需要 64 × 6 + 6 × 64 = 768 个数。这只是元素个数，实际字节数还取决于矩阵精度和存储方式。</p>
+          <p>怎样选这 768 个数？普通截断奇异值分解（SVD）优先减小残差矩阵自身的重构误差。但有些方向在输入里很少出现，另一些方向却经常被放大。对模型输出而言，同样大小的权重误差影响可能完全不同。</p>
+          <p>白化方案先用校准输入的二阶统计量给各个方向加权，对变换后的残差做截断 SVD，再将结果映回原来的坐标系。这样优化的对象就更接近校准样本的输出误差。接下来的问题是，换一批输入以后，这个优势还能不能保留。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 实验怎样构造。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="design">
+          <h2><small>03</small>让两种方法面对同一批数据</h2>
+          <p>我们用 NumPy 在 CPU 上构造一个随机线性层，权重大小为 64 × 64。视觉输入由 6 个共享隐变量混合而成，叠加噪声后，各通道再乘上从 1 到 24 的不同系数。每次试验生成 512 个文本校准 token 和 512 个视觉校准 token。</p>
+          <div class="table-box words" role="region" aria-label="每个随机种子都构造三组输入" tabindex="0">
+            <table>
+              <caption>每个随机种子都构造三组输入</caption>
+              <thead><tr><th scope="col">输入</th><th scope="col">如何生成</th><th scope="col">检查目标</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">校准集</th><td>沿用估计白化矩阵的样本</td><td>排除激活舍入，检验低秩近似</td></tr>
+                <tr><th scope="row">同分布新样本</th><td>保留视觉混合矩阵，重新采样</td><td>检查新的 512 个 token</td></tr>
+                <tr><th scope="row">分布偏移</th><td>重新生成视觉混合矩阵</td><td>检查旧的补偿方向能否适应新输入</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>共享权重按输出通道做对称 INT4 模拟量化。在后两组中，主路径按 token 做 INT8 激活舍入，低秩分支使用未舍入的平滑输入。校准组刻意跳过激活舍入，因此三组不能当成完全相同的评测条件。</p>
+          <p>实验以原始浮点输出为参照，用误差矩阵的 Frobenius 范数除以参考输出的范数，再乘 100%。这个相对误差越低，说明两组输出越接近。我们用 12 个随机种子，每个种子测试 12 个秩和 3 组输入，共得到 432 行记录。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 改变秩与输入分布。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="shift">
+          <h2><small>04</small>为什么同样是秩 6，结果会反过来</h2>
+          <p>先固定秩为 6。在同分布新样本上，普通 SVD 的平均相对误差是 46.73%，白化后只有 10.05%。把生成视觉输入的混合矩阵换掉，普通 SVD 变成 47.68%，白化后的误差却升到了 55.31%。</p>
+          <!-- 下方是原始试验的汇总视图，滑块只选择实测秩，避免把插值当成试验结果。 -->
+          <div id="rank-lab" class="lab dynamic" hidden>
+            <div class="control"><label for="rank">选择低秩近似的秩 r</label><output id="rank-value" for="rank">6</output></div>
+            <input type="range" min="0" max="11" value="4" step="1" id="rank">
+            <div class="ends"><span>0 · 不补偿</span><span>64 · 满秩</span></div>
+            <div class="error-grid">
+              <div><h3>同分布新样本</h3><div class="meter"><span>普通 SVD</span><i></i><b></b></div><div class="meter"><span>白化 SVD</span><i></i><b></b></div><p class="fine"></p></div>
+              <div><h3>分布偏移</h3><div class="meter"><span>普通 SVD</span><i></i><b></b></div><div class="meter"><span>白化 SVD</span><i></i><b></b></div><p class="fine"></p></div>
+            </div>
+            <p id="rank-result" aria-live="polite"></p>
+            <p class="fine">横条使用相同的 0 至 100% 量程。每个位置对应一组实际试验，误差越低越好。</p>
+          </div>
+          <p>两组新样本都保留了主路径的激活舍入。变化的是视觉输入之间的相关结构。白化依赖校准集，原先输入中常出现的方向在新分布里可能已经没那么重要。用有限的秩优先保留旧方向，在这组偏移实验里反而有损失。</p>
+          <p>把秩从 16 调到 24，偏移组的相对误差从普通 SVD 较低变成白化方案略低。秩为 24 时，二者均值仅相差约 0.32 个百分点。这里的秩是离散采样点，无法据此给真实模型规定一个通用阈值。</p>
+          <div class="table-box rank-table" role="region" aria-label="12 次试验的平均相对输出误差（%）" tabindex="0">
+            <table>
+              <caption>12 次试验的平均相对输出误差（%）</caption>
+              <thead><tr><th scope="col">秩</th><th scope="col">同分布<br>普通</th><th scope="col">同分布<br>白化</th><th scope="col">偏移<br>普通</th><th scope="col">偏移<br>白化</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">0</th><td>74.87</td><td>74.87</td><td>73.05</td><td>73.05</td></tr>
+                <tr><th scope="row">1</th><td>70.22</td><td>60.32</td><td>68.27</td><td>70.11</td></tr>
+                <tr><th scope="row">2</th><td>65.59</td><td>47.79</td><td>64.06</td><td>65.80</td></tr>
+                <tr><th scope="row">4</th><td>54.34</td><td>27.91</td><td>54.14</td><td>59.10</td></tr>
+                <tr><th scope="row">6</th><td>46.73</td><td>10.05</td><td>47.68</td><td>55.31</td></tr>
+                <tr><th scope="row">8</th><td>39.20</td><td>8.29</td><td>41.23</td><td>45.42</td></tr>
+                <tr><th scope="row">12</th><td>28.29</td><td>5.92</td><td>30.90</td><td>33.04</td></tr>
+                <tr><th scope="row">16</th><td>19.81</td><td>4.30</td><td>23.69</td><td>24.62</td></tr>
+                <tr><th scope="row">24</th><td>11.41</td><td>2.21</td><td>12.68</td><td>12.36</td></tr>
+                <tr><th scope="row">32</th><td>5.23</td><td>1.05</td><td>6.37</td><td>5.91</td></tr>
+                <tr><th scope="row">48</th><td>0.75</td><td>0.25</td><td>0.96</td><td>0.90</td></tr>
+                <tr><th scope="row">64</th><td>0.20</td><td>0.20</td><td>0.22</td><td>0.22</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>在秩为 0 时两种方案都没有补偿项。到满秩 64 时，残差可以完整重构，两个新样本组的误差仍各有约 0.20% 和 0.22%，因为主路径还保留了激活舍入。只看校准组就会漏掉这一点。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 复核与原始资料。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="reproduce">
+          <h2><small>05</small>怎样复核这个实验</h2>
+          <p>打开<a href="https://github.com/muxilgd/masquant-explained/blob/main/experiment/trials.csv">逐次试验记录</a>，筛选 <code>split = holdout</code> 和 <code>rank = 6</code>，会得到 12 行。分别对两列误差取平均，再把筛选条件换成 <code>shift</code>，就能复核上面那组结果。同分布组里，两种方法的样本标准差分别为 4.28 和 0.84 个百分点。标准差反映不同随机种子之间的波动。</p>
+          <p>要重跑实验，可以下载<a href="https://github.com/muxilgd/masquant-explained/blob/main/experiment/run.py">小组实验脚本</a>，在项目根目录用 Python 3.12 和 NumPy 运行 <code>python experiment/run.py</code>。脚本会重新生成原始表和图表数据，并在每个秩上检查校准集的输出误差。整个过程不需要下载模型权重。</p>
+          <p>这里的随机线性层只用来解释低秩近似，不能拿相对误差替代视觉问答准确率。课程页面中的模型基准来自 <a href="https://arxiv.org/abs/2603.04800">Hu 等人的 MASQuant 论文</a>。我自己在 Qwen2.5-VL 上做的 3B 与 7B 实验，单独列在<a href="quantization.html#results">本科毕设的评测记录</a>中。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <div class="follow">
+          <a href="index.html#projects">← 全部项目</a>
+          <a href="npu.html">NPU 编译器与算子 →</a>
+        </div>
+      </article>
+    </div>
+  </main>
+  <footer><div class="container bottom"><a href="index.html">李根多 · Genduo Li</a><a href="#top">回到顶部 ↑</a></div></footer>
+</body>
+</html>

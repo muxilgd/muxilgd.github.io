@@ -1,0 +1,247 @@
+<!doctype html>
+<!--
+  李根多的NPU 编译器与算子项目详解，入口来自主页和站内目录。
+  正文、数据和章节锚点均随 HTML 提供，禁用脚本时仍可读，静态资源使用相对路径。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自研 NPU 编译器与算子开发 · 李根多</title>
+  <meta name="description" content="一层 LayerNorm 的输出每隔 16 个 token 才有一个正常。沿着这个间隔，我找到了写回错误。后来优化分块时，我又发现，第一轮把每一路都用满，反而可能多算一轮。">
+  <meta name="theme-color" content="#f8faff">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="projects.css">
+  <script defer src="projects.js"></script>
+</head>
+<body id="top" class="study npu">
+  <a class="skip" href="#main">跳到正文</a>
+  <!-- 各页都能直接从外部打开，保留简历、主页和联系方式的独立入口。 -->
+  <header>
+    <div class="container navrow">
+      <a class="brand" href="index.html" aria-label="李根多的个人主页"><img src="icon.svg" width="32" height="32" alt="">Genduo Li</a>
+      <nav aria-label="主导航"><a href="index.html#projects">项目作品</a><a href="index.html#experience">个人经历</a><a href="index.html#honors">荣誉奖项</a></nav>
+      <div class="social"><a href="resume.pdf">简历 PDF</a><a class="contact" href="index.html#contact">联系我 ↗</a></div>
+    </div>
+  </header>
+  <main id="main">
+    <div class="mast">
+      <div class="container cover">
+        <div>
+          <a class="back" href="index.html#npu">← 返回项目作品</a>
+          <p class="byline">实验室科研项目 · 2026.10 至今</p>
+          <h1>自研 NPU 编译器<br>与算子开发</h1>
+          <p class="standfirst">一层 LayerNorm 的输出每隔 16 个 token 才有一个正常。沿着这个间隔，我找到了写回错误。后来优化分块时，我又发现，第一轮把每一路都用满，反而可能多算一轮。</p>
+        </div>
+        <!-- 每行是连续的 16 个 token，只抽取前三组展示故障的周期性。 -->
+<figure class="plate mask">
+  <figcaption><b>LayerNorm 写回记录</b><span>前三组</span></figcaption>
+  <div aria-hidden="true">
+    <div><small>0~15</small><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div><small>16~31</small><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div><small>32~47</small><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <p>每 16 个 token 中，只有第一个正常写回。</p>
+</figure>
+      </div>
+    </div>
+    <div class="container reading">
+      <!-- 长文目录使用稳定的片段地址，可转发其中一章。窄屏时目录移动到正文上方。 -->
+      <nav id="contents" class="contents" aria-label="文章目录">
+        <b>本文目录</b>
+        <a href="#layernorm"><span>01</span>LayerNorm 实现</a>
+        <a href="#writeback"><span>02</span>写回异常排查</a>
+        <a href="#tiling"><span>03</span>三种切分方案</a>
+        <a href="#wide"><span>04</span>宽行与多精度</a>
+        <a href="#bmm"><span>05</span>BMM 双人协作</a>
+        <a href="#graph"><span>06</span>图优化与轴映射</a>
+        <a href="#validation"><span>07</span>验证范围</a>
+        <a href="#top" class="to-top">↑ 回到顶部</a>
+      </nav>
+      <article class="story" aria-label="NPU 编译器与算子项目记录">
+        <!-- LayerNorm 实现。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="layernorm">
+          <h2><small>01</small>一个 token 的均值和方差在哪里算</h2>
+          <p>在 DETR 的一个 LayerNorm 层里，每个 token 对应一行 256 个通道的特征。算第 0 行的均值和方差，用不到第 1 行的任何值。于是我把工作分成两部分，编译器负责找出可以同时处理的行，向量内核负责算完每一行。</p>
+          <div class="pipeline" aria-label="LayerNorm 的计算流程">
+            <div><b>Relay 图融合</b>识别归一化子图<br>保留缩放和偏置</div>
+            <div><b>Host 分块</b>分配独立的行<br>计算搬运步距</div>
+            <div><b>向量内核</b>计算均值与方差<br>归一化并写回</div>
+          </div>
+          <p>我把 Relay 中的归一化子图融合成一个 LayerNorm 节点。前端传下来的信息里，归约轴决定哪些元素必须一起算，逐通道参数 γ 和 β 决定归一化后怎样缩放和平移。Host 负责在片上空间允许的范围内，决定每个任务处理多少行。</p>
+          <p>当一整行能放进片上存储时，内核在通道维上把数值两两相加，逐级归约得到总和。除以通道数得到均值，再对中心化后的平方项做归约，得到方差。按 LayerNorm 的定义，先给方差加上稳定项 ε，再取倒数平方根。用它乘中心化后的值，最后应用 γ 和 β。以 256 个通道为例，除以 256 可以用二进制指数缩放来做。换到 768 个通道时，一次移位做不到这一点。我在低精度路径上用移位累加近似 1/768，并单独对照参考结果。</p>
+          <p>这也解释了为什么我优先保留完整的通道维。把两个 token 分开处理，结果天然独立。把同一个 token 对半切开，前半段和后半段各自算出来的均值却不能直接拿来归一化整行。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 写回异常排查。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="writeback">
+          <h2><small>02</small>768 个 token 里，为什么只有 48 个正常</h2>
+          <p>在 DETR 的这层仿真中，最大绝对误差达到 3.5。只看最大值，很难判断是计算出了偏差，还是一部分结果根本没写回来。我把 196,608 个元素按每 256 个一组还原成 token，再逐组和参考结果对照。</p>
+          <p>正常写回的 token 编号为 <strong>0、16、32、48，依此类推，直到 752</strong>。间隔恰好等于这一层的并行分组宽度，每一组的第一个位置都能算出合理的值。我沿这个线索去查最后的写回条件。</p>
+          <p>这里的掩码决定哪些并行位置允许写回。计算沿 Y 方向分组，原来的条件却用了 X 方向的末组标志。偏偏这一层在 X 方向只有一格，每组都会被当成最后一组，掩码又把宽度 1 当成有效行数。于是每 16 行只留下 1 行，正好是 768 ÷ 16 = 48。</p>
+          <h3>关掉掩码，为什么还会错</h3>
+          <p>直接关掉掩码能让这组整除的输入通过。换成 197 行，前 12 组占满 192 行，最后一组只有 5 行有效。剩下的 11 个位置也写回时，就会覆盖有效数据。结果 197 行里只有 186 行通过了对照。</p>
+          <div class="table-box words" role="region" aria-label="能区分几种修法的边界输入" tabindex="0">
+            <table>
+              <caption>能区分几种修法的边界输入</caption>
+              <thead><tr><th scope="col">行数</th><th scope="col">分组情况</th><th scope="col">该怎样写回</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">768</th><td>48 个完整组</td><td>各组全部写回</td></tr>
+                <tr><th scope="row">197</th><td>12 个完整组，余 5 行</td><td>仅最后一组保留前 5 行</td></tr>
+                <tr><th scope="row">5</th><td>整层不足一个完整组</td><td>按通道并行，不能套用尾组规则</td></tr>
+                <tr><th scope="row">1</th><td>单行，通道并行</td><td>检查单行会不会被误屏蔽</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>5 行和 197 行对 16 取余都等于 5，但对应的计算路径不同。只看余数的简化版本在 5 行上也能通过，在单行上余弦相似度却只有约 0.25。最后我同时检查当前组是否为 Y 方向的末组、常规分块能否覆盖完整组，以及末组是否有缺口，并按实际有效行数生成掩码。</p>
+          <p>修正后，1、5、16、32、197 行的五组边界用例都通过了仿真对照，最大绝对误差为 0.125。后续 DETR 逐层验证中，35 个 LayerNorm 层全部通过。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 三种切分方案。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="tiling">
+          <h2><small>03</small>同样处理 30 个位置，怎样少算一轮</h2>
+          <p>另一个问题出在分块。输入形状为 <code>[2, 5, 3, 768]</code>，共两批，每批 5 行、3 列，每个位置有 768 个通道。这次一共分配了 16 路并行计算，每批分到 8 路。如果把这 8 路排成 4 行 2 列，每路要走 ⌈5/4⌉ × ⌈3/2⌉ = 4 轮。原来的评分偏爱这种排法，因为第一轮每路都有事做。</p>
+          <p>但每一路都得走完分给它的矩形，最后一轮即使只剩少数有效位置，也要执行完整的通道归约。把 8 路沿行分配，第一轮看起来有 3 路空闲，最忙的一路反而只需连续读完一整行的 3 列。</p>
+          <h3>切换方案，跟着第 0 路走一遍</h3>
+          <p>图里只画第一批。两批的分配方式相同，图中的有效位置统计包含两批。</p>
+          <!-- 这里画第一批的二维网格，每格数字是负责该位置的并行路编号，空白斜线表示补齐。 -->
+          <fieldset class="lab tiles">
+            <legend class="sr">比较三种 LayerNorm 分块方案</legend>
+            <input type="radio" name="tile" id="tile-0"><label for="tile-0">原方案</label>
+            <input type="radio" name="tile" id="tile-1"><label for="tile-1">三轮跨行</label>
+            <input type="radio" name="tile" id="tile-2" checked><label for="tile-2">三轮整行</label>
+            <div class="tile-view view-0">
+              <div class="tile-grid" style="--cols:4" aria-hidden="true">
+                <b>0</b><span>1</span><b>0</b><i></i>
+                <span>2</span><span>3</span><span>2</span><i></i>
+                <span>4</span><span>5</span><span>4</span><i></i>
+                <span>6</span><span>7</span><span>6</span><i></i>
+                <b>0</b><span>1</span><b>0</b><i></i>
+                <i></i><i></i><i></i><i></i>
+                <i></i><i></i><i></i><i></i>
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div>
+                <strong>每路 4 轮</strong>
+                <p>每路覆盖 2 行 × 2 列<br>两批有效位置 30 / 64</p>
+                <p>同一路跨过两行和两列。第 0 路先处理左上角，再处理隔列、隔行的位置。</p>
+              </div>
+            </div>
+            <div class="tile-view view-1">
+              <div class="tile-grid" style="--cols:4" aria-hidden="true">
+                <b>0</b><span>1</span><span>2</span><i></i>
+                <span>4</span><span>5</span><span>6</span><i></i>
+                <b>0</b><span>1</span><span>2</span><i></i>
+                <span>4</span><span>5</span><span>6</span><i></i>
+                <b>0</b><span>1</span><span>2</span><i></i>
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div>
+                <strong>每路 3 轮</strong>
+                <p>每路覆盖 3 行 × 1 列<br>两批有效位置 30 / 48</p>
+                <p>第 0 路负责同一列的第 0、2、4 行。循环少了一轮，读到下一个位置时还要跨行。</p>
+              </div>
+            </div>
+            <div class="tile-view view-2">
+              <div class="tile-grid" style="--cols:3" aria-hidden="true">
+                <b>0</b><b>0</b><b>0</b>
+                <span>1</span><span>1</span><span>1</span>
+                <span>2</span><span>2</span><span>2</span>
+                <span>3</span><span>3</span><span>3</span>
+                <span>4</span><span>4</span><span>4</span>
+                <i></i><i></i><i></i>
+                <i></i><i></i><i></i>
+                <i></i><i></i><i></i>
+              </div>
+              <div>
+                <strong>每路 3 轮</strong>
+                <p>每路覆盖 1 行 × 3 列<br>两批有效位置 30 / 48</p>
+                <p>第 0 路沿着第 0 行连续读三列。两种三轮方案计数相同，这一版可以直接顺着列步距前进。</p>
+              </div>
+            </div>
+            <p class="key"><b>0</b> 追踪第 0 路　<span></span> 补齐位置　数字表示路编号</p>
+          </fieldset>
+          <p>因此我先比较候选方案的任务总数，再比较单路最大轮数。两者都相同时，优先把整行留给同一路。内核按预先算好的步距向前移动，换行时再更新行首地址。</p>
+          <div class="table-box " role="region" aria-label="同一份输入和权重下的仿真计数" tabindex="0">
+            <table>
+              <caption>同一份输入和权重下的仿真计数</caption>
+              <thead><tr><th scope="col">方案</th><th scope="col">最大轮数</th><th scope="col">VPU 操作数</th><th scope="col">DMA 字节数</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">原方案</th><td>4</td><td>651,264</td><td>104,448</td></tr>
+                <tr><th scope="row">三轮跨行</th><td>3</td><td>488,448</td><td>79,872</td></tr>
+                <tr><th scope="row">三轮整行</th><td>3</td><td>488,448</td><td>79,872</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>从四轮改到三轮，VPU 操作数少了 25%，DMA 搬运少了 24,576 字节，降幅为 23.53%。两种三轮方案在这两项上打平。在当前模拟器里，两者的 DMA 估时也同为 4.016 微秒。要知道连续读取整行在实板上的效果，还得测量真实的搬运时间。</p>
+          <aside class="note"><b>校验程序也漏了一批</b><p>原来的对照只检查了 5 × 3 × 768 = 11,520 个元素。补齐批次维度之后，我重新比对两批共 23,040 个输出，确认与优化前逐字节一致。这回答的是切分有没有改变结果。与浮点参考的误差要另外测。</p></aside>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 宽行与多精度。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="wide">
+          <h2><small>04</small>当一整行都放不下时</h2>
+          <p>继续沿高度切分，最小也只能切到一个 token。单个 token 的通道向量已经放不下时，我让多路共同处理这一行。再长的行就分段读取，第一遍合并各段的统计量，第二遍重新读入原始值，用整行的均值和方差归一化。</p>
+          <p>这里很容易漏掉段与段之间的均值差。举个可以手算的例子，两段分别是 <code>[1, 1]</code> 和 <code>[3, 3]</code>。两段内部方差都是 0，整行的均值却是 2，方差是 1。只加各段的内部平方差，整行的波动就消失了。</p>
+          <div class="formula"><b>合并两段的平方差和</b><code>M₂ = M₂ₐ + M₂ᵦ + (μᵦ − μₐ)² × nₐ × nᵦ / (nₐ + nᵦ)</code><p>n 是段内元素数，μ 是段内均值。例子里的修正项为 4，除以总元素数 4 后，方差正好是 1。</p></div>
+          <p>把路径扩到 BF16 和 FP32 后，Host 需要按字节核算容量。同样是 4,104 个值，BF16 输入占 8,208 字节。直接拿元素数当字节数会选错方案。前端还有一个相反的边界，只有一个通道时，γ 曾被当成普通标量折叠，内核拿不到成对的仿射参数。我保留了这个单元素常量并补做单通道验证。</p>
+          <p>这批浮点回归按用例去重后有 23 例通过各自的误差标准。分段路径多读一遍输入，换来的是可处理更宽的行。这里还没有板端耗时对照。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- BMM 双人协作。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="bmm">
+          <h2><small>05</small>10 块矩阵为什么需要 12 个调度位置</h2>
+          <p>批量矩阵乘法（Batch MatMul）由我和一位同伴共同开发。我们从 Relay 的 <code>nn.batch_matmul</code> 转换和参数生成做起，一直做到内核累加和单层仿真。</p>
+          <p>先遇到的是静态矩阵结果全零。动态输入可以从上游算子拿地址，已知常量却要在常量池里查位置。补齐静态输入的地址后，计算单元才读到正确的矩阵。对归约维 K，我们以较高精度累加，最后写回时再转成目标精度。</p>
+          <h3>用交叉注意力算一遍</h3>
+          <p>这次单层验证的矩阵乘法是 <code>[8, 160, 32] × [8, 32, 768]</code>。以一个注意力头为例，160 个查询分别和 768 个键做长度为 32 的点积。把 160 行按每块 16 行拆开，就是 10 个独立块，它们都要读取同一份右矩阵。</p>
+          <figure class="schedule">
+            <figcaption>每批 10 个计算块，按 4 个位置一组调度</figcaption>
+            <div><span>块 0<small>0~15 行</small></span><span>块 1<small>16~31 行</small></span><span>块 2<small>32~47 行</small></span><span>块 3<small>48~63 行</small></span><span>块 4<small>64~79 行</small></span><span>块 5<small>80~95 行</small></span><span>块 6<small>96~111 行</small></span><span>块 7<small>112~127 行</small></span><span>块 8<small>128~143 行</small></span><span>块 9<small>144~159 行</small></span><b>只同步</b><b>只同步</b></div>
+          </figure>
+          <p>最后一组只剩下第 128 至 159 行。组内要等右矩阵搬完，四个位置才可以一起越过同步点。因此后两个位置仍然参加同步，随后跳过乘法和写回。如果让它们直接提前退出，前两个位置可能一直等不到同伴。</p>
+          <p>8 批共有 80 个有效块和 96 个调度位置，产出 <strong>8 × 160 × 768 = 983,040</strong> 个元素。这一层的仿真输出和参考逐项一致。</p>
+          <p>我们还在后续开发中扩展了按列和二维切分。按列切时可以复用左矩阵，行列都切时要一起检查两边的片上占用。遇到未对齐的尾块，归约维可以补零，输出只写有效行列。上面的 983,040 个输出对应原来的对齐用例。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 图优化与轴映射。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="graph">
+          <h2><small>06</small>怎样证明一次转置可以省掉</h2>
+          <p>DETR 拆分注意力头时，Relay 看到的逻辑形状是 <code>[768, 1, 256]</code>，实际存储形状是 <code>[1, 1, 768, 256]</code>。如果只比较形状，两边对不上。我把同一个元素写成两套坐标，发现它们离首地址的距离完全相同。</p>
+          <div class="table-box words" role="region" aria-label="以第 t 个 token、第 c 个通道为例" tabindex="0">
+            <table>
+              <caption>以第 t 个 token、第 c 个通道为例</caption>
+              <thead><tr><th scope="col">视图</th><th scope="col">坐标</th><th scope="col">偏移（元素）</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">逻辑视图</th><td>[t, 0, c]</td><td>t × 256 + c</td></tr>
+                <tr><th scope="row">存储视图</th><td>[0, 0, t, c]</td><td>t × 256 + c</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>长度为 1 的轴只能取下标 0。我在判断存储顺序时略过这些轴，仍保留每个下游算子需要的逻辑视图。这样就能避免为了一个形状变化搬动整块数据。如果 768 和 256 这两个轴交换了次序，仍然要保留真正的转置。</p>
+          <p>同次编译对照中，生成层数从 518 降至 502，去掉了 16 个前置转置。我定向复测了后面仍要执行的另外 16 个转置，最大绝对误差均为 0。对 Squeeze 和 Transpose 的视图处理，另外用 15 个静态模型和 ONNX Runtime 对照，并核对 7 个 Dense 层的 580 个仿真输出。</p>
+          <h3>轴补到四维，归约目标也要跟着变</h3>
+          <p>一个 Softmax 输入是 <code>[8, 768, 768]</code>，指定最后一轴。原来三维中的轴 2，左侧补 1 维之后就变成轴 3。这里两个相邻轴长度相同，选错轴也可能得到相同的输出形状。我修正了轴映射，并让 Softmax 和 LayerNorm 的切分失败能中止参数生成，避免下游使用无效参数。</p>
+          <h3>Pad 能否并进卷积，取决于谁还要用它</h3>
+          <p>例如在 5 × 7 的特征图四周补一圈零，再做步长 1 的 3 × 3 卷积。让卷积自己在越界处取零，读到的值逐项相同，就可以省去显式的 7 × 9 中间特征图。但填充值换成 2，或补的是通道维，这个等价关系就不成立了。</p>
+          <p>我按消费分支判断是否可以融合。如果另一条分支还要读补齐后的张量，就保留那条分支。43 项规则测试通过，三种精度的小网络也分别与独立的 NumPy 结果逐元素一致。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <!-- 验证范围。本节保留比较条件，便于从目录独立进入。 -->
+        <section id="validation">
+          <h2><small>07</small>哪些结果可以放在一起比较</h2>
+          <p>我从 DETR 抽出 49 个子图，先核对子图输出与原图对应位置，再分别编译。这样遇到数值偏差时，就能先排除抽取过程漏掉常量、轴或转置属性的可能。经过图融合以后，层号会变，复测时还需要重新按张量和节点对应关系定位。</p>
+          <p>子图编译、逐层仿真和整网连续运行回答的是不同问题。逐层测试可以给每一层喂入准备好的输入，定位单层误差。35 个 LayerNorm 层通过，结论就限定在这些层。最终检测框的精度仍要用整网输出单独验证。</p>
+          <p>在另一次 ViT 与卷积算子的上板工作中，我逐层核对输出。ViT 整网输出与参考结果的余弦相似度为 <strong>0.9969</strong>。余弦相似度主要反映方向，即使把每个值都放大一倍，方向也可以不变，所以排查单层时我还会看最大绝对误差和异常位置。</p>
+          <a class="jump" href="#contents">↑ 返回目录</a>
+        </section>
+        <div class="follow">
+          <a href="index.html#projects">← 全部项目</a>
+          <a href="quantization.html">多模态量化毕设 →</a>
+        </div>
+      </article>
+    </div>
+  </main>
+  <footer><div class="container bottom"><a href="index.html">李根多 · Genduo Li</a><a href="#top">回到顶部 ↑</a></div></footer>
+</body>
+</html>

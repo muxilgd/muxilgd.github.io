@@ -16,6 +16,8 @@
   <meta property="og:url" content="https://muxilgd.github.io/">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
+  <!-- 主页和长文共用项目入口样式，原有指标切换仍使用原生单选框。 -->
+  <link rel="stylesheet" href="projects.css">
 </head>
 <body id="top">
   <!-- 图标内嵌以避免字体或第三方脚本加载失败影响导航。 -->
@@ -68,8 +70,8 @@
           <div class="feature">
             <div class="description">
               <p class="meta">实验室科研项目 <span class="date">2026.10 — 至今</span></p>
-              <h3>自研 NPU 编译器与算子开发</h3>
-              <p>我实现了 LayerNorm 的子图融合、分块策略和向量内核，与同伴共同开发批量矩阵乘法（BMM），并在 DETR 多头注意力中消除了 16 次多余的转置。</p>
+              <h3><a href="npu.html">自研 NPU 编译器与算子开发</a></h3>
+              <p>我从 Relay 子图融合写到 LayerNorm 向量内核，排查过每隔 16 个 token 才有一个正常写回的问题。我和同伴共同开发了批量矩阵乘法（BMM）。在编译器前端，我还消除了 DETR 的 16 次多余转置。</p>
               <ul class="tags"><li>C/C++</li><li>Python</li><li>TVM Relay</li><li>ONNX</li></ul>
             </div>
             <fieldset class="plot npuplot">
@@ -97,8 +99,16 @@
               </div>
             </fieldset>
           </div>
+          <!-- 长文入口无需先展开摘要，保留原来的页内速览和每节的直接链接。 -->
+          <div class="chapters">
+            <a class="read" href="npu.html">阅读完整项目 →</a>
+            <a href="npu.html#writeback">写回故障</a>
+            <a href="npu.html#tiling">分块对比</a>
+            <a href="npu.html#bmm">BMM 同步</a>
+            <a href="npu.html#graph">图优化</a>
+          </div>
           <details>
-            <summary><span>查看技术细节</span><span>收起技术细节</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
+            <summary><span>展开项目速览</span><span>收起项目速览</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
             <div class="detail">
               <h4>LayerNorm · 减少最繁忙一路的计算轮数</h4>
               <p>我把归一化子图融合成一个节点，沿通道做树形归约，求出均值和方差。分块时保留完整通道，优先降低最繁忙一路的计算轮数，再尽量连续读取整行。</p>
@@ -115,8 +125,8 @@
           <div class="feature">
             <div class="description">
               <p class="meta">本科毕业设计 · 独立完成 <span class="date">2025.11 — 2026.05</span></p>
-              <h3>基于 NVFP4 的多模态大模型量化</h3>
-              <p>同样用 4 位表示权重，浮点格式能保留多少模型精度？我在 MASQuant 中实现 NVFP4 权重量化器，用 Qwen2.5-VL-3B 对比两种 W4A8 模拟量化方案。</p>
+              <h3><a href="quantization.html">基于 NVFP4 的多模态大模型量化</a></h3>
+              <p>我在 MASQuant 中接入按块选择缩放值的 NVFP4 量化器，在 Qwen2.5-VL 的 3B 和 7B 模型上比较了 13 组配置。权重换成 4 位浮点后，图像问答表现改善。把激活也压到 4 位，结果却截然不同。</p>
               <ul class="tags"><li>PyTorch</li><li>NVFP4</li><li>W4A8</li><li>MASQuant</li></ul>
             </div>
             <fieldset class="plot qplot">
@@ -125,27 +135,35 @@
               <input type="radio" name="qplot" id="qplot-1"><label for="qplot-1">ScienceQA</label>
               <input type="radio" name="qplot" id="qplot-2"><label for="qplot-2">WikiText2</label>
               <div class="stat stat-0">
-                <p>TextVQA · 准确率提升</p>
+                <p>3B 无补偿 · TextVQA 准确率提升</p>
                 <strong>+12.33</strong> <span>个百分点</span>
                 <div class="bar"><span>INT4</span><i style="--width:84.90%"></i><b>69.31%</b></div>
                 <div class="bar"><span>NVFP4</span><i style="--width:100.00%"></i><b>81.64%</b></div>
               </div>
               <div class="stat stat-1">
-                <p>ScienceQA · 准确率提升</p>
+                <p>3B 无补偿 · ScienceQA 准确率提升</p>
                 <strong>+5.12</strong> <span>个百分点</span>
                 <div class="bar"><span>INT4</span><i style="--width:93.80%"></i><b>77.41%</b></div>
                 <div class="bar"><span>NVFP4</span><i style="--width:100.00%"></i><b>82.53%</b></div>
               </div>
               <div class="stat stat-2">
-                <p>WikiText2 · 困惑度，越低越好</p>
+                <p>3B 无补偿 · WikiText2 困惑度，越低越好</p>
                 <strong>11.937</strong> <span>PPL</span>
                 <div class="bar"><span>INT4</span><i style="--width:100.00%"></i><b>19.025</b></div>
                 <div class="bar"><span>NVFP4</span><i style="--width:62.74%"></i><b>11.937</b></div>
               </div>
             </fieldset>
           </div>
+          <!-- 长文入口无需先展开摘要，保留原来的页内速览和每节的直接链接。 -->
+          <div class="chapters">
+            <a class="read" href="quantization.html">阅读完整研究 →</a>
+            <a href="quantization.html#block">4/6 算例</a>
+            <a href="quantization.html#cache">缓存设计</a>
+            <a href="quantization.html#results">实验数据</a>
+            <a href="quantization.html#activation">W4A4 失败案例</a>
+          </div>
           <details>
-            <summary><span>查看实验设计</span><span>收起实验设计</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
+            <summary><span>展开项目速览</span><span>收起项目速览</span><svg class="i plus" aria-hidden="true"><use href="#plus"/></svg></summary>
             <div class="detail">
               <h4>逐块选择缩放值</h4>
               <p>我把每 16 个权重分成一块，同时尝试 4 和 6 两种缩放参考值，选取重构均方误差更小的方案。激活按 token 动态量化为 INT8。</p>
@@ -157,13 +175,14 @@
           </details>
         </article>
         <!-- 课程演示和独立毕设采用不同署名，提供作品和源码各自的真实入口。 -->
-        <article class="demo">
+        <article class="demo" id="course">
           <div>
             <p class="meta">课程小组作品 · Group 10</p>
-            <h3>MASQuant 交互演示</h3>
-            <p>调整视觉通道的缩放系数，观察四位量化误差如何变化，再切换输入模态，比较不同低秩近似的效果。</p>
+            <h3><a href="masquant.html">MASQuant 交互演示</a></h3>
+            <p>我们围绕 MASQuant 论文制作了交互演示，并用 432 条线性层实验记录比较两种低秩补偿方法。固定秩为 6，换一批视觉输入后，原先误差更小的方法反而落后了。</p>
           </div>
           <div class="demo-links">
+            <a class="read" href="masquant.html">阅读实验分析 →</a>
             <a href="https://muxilgd.github.io/masquant-explained/">打开演示 <svg class="i out" aria-hidden="true"><use href="#out"/></svg></a>
             <a href="https://github.com/muxilgd/masquant-explained">查看源码 <svg class="i gh" aria-hidden="true"><use href="#gh"/></svg></a>
           </div>
